@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="My Garage">
+<meta name="theme-color" content="#f2f4f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0f17" media="(prefers-color-scheme: dark)">
+<title>My Garage</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#f2f4f8; --card:#ffffff; --text:#0f172a; --muted:#64748b; --line:#e8ecf2;
+    --primary:#2563eb; --primary-soft:#e8efff; --input:#f6f8fb;
+    --ok:#16a34a; --ok-soft:#e7f7ed; --warn:#d97706; --warn-soft:#fff4e0;
+    --bad:#dc2626; --bad-soft:#fdecec; --none:#94a3b8; --none-soft:#eef1f5;
+    --shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.06);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b0f17; --card:#151b26; --text:#e8edf5; --muted:#8b97a8; --line:#232c3a;
+      --primary:#4f8cff; --primary-soft:#1b2a45; --input:#1c2431;
+      --ok-soft:#12301f; --warn-soft:#352612; --bad-soft:#3a1717; --none-soft:#1f2733;
+      --shadow:none;
+    }
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html{background:var(--bg)}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,sans-serif;
+       background:var(--bg);color:var(--text);font-size:15px;line-height:1.4;
+       padding:env(safe-area-inset-top) 0 calc(110px + env(safe-area-inset-bottom))}
+  .wrap{max-width:640px;margin:auto;padding:0 16px}
+  button{font-family:inherit}
+
+  /* ---------- Top bar ---------- */
+  .top{padding:22px 0 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+  .eyebrow{font-size:13px;color:var(--muted);font-weight:500}
+  .big{font-size:32px;font-weight:800;letter-spacing:-.6px;line-height:1.1}
+  .back{display:inline-flex;align-items:center;gap:4px;color:var(--primary);background:none;border:none;font-size:16px;font-weight:600;padding:16px 0 4px;cursor:pointer}
+  .iconbtn{width:40px;height:40px;border-radius:50%;border:none;background:var(--card);box-shadow:var(--shadow);font-size:18px;cursor:pointer;color:var(--text)}
+
+  /* ---------- Stats ---------- */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 6px}
+  .stat{background:var(--card);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow)}
+  .stat .n{font-size:22px;font-weight:800;letter-spacing:-.4px}
+  .stat .l{font-size:12px;color:var(--muted);margin-top:2px}
+  .stat.warn .n{color:var(--warn)} .stat.bad .n{color:var(--bad)}
+
+  .section{display:flex;align-items:center;justify-content:space-between;margin:22px 4px 10px}
+  .section h2{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+  .link{background:none;border:none;color:var(--primary);font-size:14px;font-weight:600;cursor:pointer}
+
+  /* ---------- Cards ---------- */
+  .card{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:12px}
+  .vcard{cursor:pointer;transition:transform .12s}
+  .vcard:active{transform:scale(.985)}
+  .vhead{display:flex;align-items:center;gap:12px}
+  .avatar{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex-shrink:0;background:var(--primary-soft)}
+  .vname{font-size:17px;font-weight:700;letter-spacing:-.2px}
+  .plate{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.6px;padding:2px 7px;border-radius:6px;border:1.5px solid var(--line);color:var(--muted);margin-top:3px}
+  .pill{margin-left:auto;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
+  .pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.soon{background:var(--warn-soft);color:var(--warn)}
+  .pill.over{background:var(--bad-soft);color:var(--bad)} .pill.none{background:var(--none-soft);color:var(--muted)}
+
+  .progress{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:14px 0 8px}
+  .progress span{display:block;height:100%;border-radius:99px}
+  .bar-ok{background:var(--ok)} .bar-soon{background:var(--warn)} .bar-over{background:var(--bad)} .bar-none{background:var(--none)}
+  .meta{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted)}
+  .meta b{color:var(--text);font-weight:600}
+
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+  .kv .k{font-size:12px;color:var(--muted)} .kv .v{font-size:15px;font-weight:600;margin-top:2px}
+
+  .alert{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px 14px;margin-bottom:8px;font-size:14px}
+  .alert.warn{background:var(--warn-soft)} .alert.bad{background:var(--bad-soft)}
+  .alert .dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex-shrink:0}
+  .alert.warn .dot{background:var(--warn)} .alert.bad .dot{background:var(--bad)}
+
+  .empty{text-align:center;padding:48px 20px}
+  .empty .art{font-size:54px;margin-bottom:10px}
+  .empty h3{font-size:19px;margin-bottom:6px}
+  .empty p{color:var(--muted);margin-bottom:18px}
+
+  /* ---------- Lists / timeline ---------- */
+  .row{display:flex;align-items:center;gap:12px}
+  .listitem{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+  .listitem:first-child{border-top:none;padding-top:2px}
+  .grow{flex:1;min-width:0}
+  .sub{font-size:13px;color:var(--muted)}
+  .timeline{position:relative;padding-left:22px}
+  .timeline:before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:var(--line)}
+  .tl{position:relative;padding:2px 0 16px}
+  .tl:last-child{padding-bottom:2px}
+  .tl:before{content:"";position:absolute;left:-21px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--card);border:3px solid var(--primary)}
+  .tl .top2{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .tl .title{font-weight:700}
+  .tl .price{font-weight:700;white-space:nowrap}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chip{font-size:12px;font-weight:600;padding:6px 10px;border-radius:999px;background:var(--input);color:var(--text);border:none;cursor:pointer}
+  .chip.primary{background:var(--primary-soft);color:var(--primary)}
+  .chip.danger{color:var(--bad)}
+
+  .filters{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding:2px 2px;scrollbar-width:none}
+  .filters::-webkit-scrollbar{display:none}
+  .fchip{flex-shrink:0;border:1.5px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer}
+  .fchip.on{background:var(--primary);border-color:var(--primary);color:#fff}
+  .yhead{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--muted);margin:14px 6px 8px}
+  .tlhead{cursor:pointer}
+  .tl.old:before{border-color:var(--none)}
+  .tlbody{margin-top:6px}
+  .caret{color:var(--muted);font-size:12px;margin-left:4px}
+  .syncline{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:4px}
+  .sdot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  .syncline.offline .sdot{background:var(--warn)} .syncline.syncing .sdot{background:var(--primary);animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.3}}
+  .spinner{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--primary);margin:0 auto 12px;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .authwrap{max-width:420px;margin:0 auto;padding-top:48px}
+  .applogo{display:block;width:84px;height:84px;border-radius:20px;margin:0 auto 14px;box-shadow:0 8px 24px rgba(37,99,235,.3)}
+  /* ---------- Buttons ---------- */
+  .btn{border:none;border-radius:14px;padding:14px 18px;font-size:16px;font-weight:600;cursor:pointer;background:var(--primary);color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .btn.block{width:100%}
+  .btn.sec{background:var(--input);color:var(--text)}
+  .btn.danger{background:var(--bad-soft);color:var(--bad)}
+  .btn:disabled{opacity:.55}
+  .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));border:none;border-radius:999px;
+       padding:15px 26px;font-size:16px;font-weight:700;background:var(--primary);color:#fff;cursor:pointer;
+       box-shadow:0 8px 24px rgba(37,99,235,.35);z-index:4;display:flex;align-items:center;gap:8px}
+
+  /* ---------- Sheet (form) ---------- */
+  .modal{position:fixed;inset:0;background:rgba(2,6,23,.45);display:none;align-items:flex-end;justify-content:center;z-index:10;opacity:0;transition:opacity .2s}
+  .modal.show{display:flex;opacity:1}
+  .sheet{background:var(--bg);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:22px 22px 0 0;
+         padding:8px 16px calc(24px + env(safe-area-inset-bottom));animation:up .25s ease-out}
+  @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  .grabber{width:40px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 10px}
+  .sheethead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .sheethead h2{font-size:20px;font-weight:800;letter-spacing:-.3px}
+  .group{background:var(--card);border-radius:16px;padding:4px 14px 14px;margin-top:14px}
+  .glabel{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:18px 4px 0}
+  .ghint{font-size:12px;color:var(--muted);margin:6px 4px 0}
+  label.req:after{content:" *";color:var(--bad);font-weight:700}
+  label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px;color:var(--muted)}
+  input,select,textarea{width:100%;padding:12px 13px;border:1.5px solid transparent;border-radius:12px;font-size:16px;
+       background:var(--input);color:var(--text);font-family:inherit;outline:none;-webkit-appearance:none;appearance:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--primary);background:var(--card)}
+  input[type=date]{min-height:46px}
+  select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+         background-position:calc(100% - 18px) 52%,calc(100% - 13px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  .prefix{position:relative}
+  .prefix span{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:600}
+  .prefix input{padding-left:28px}
+
+  .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .seg button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 4px;cursor:pointer;color:var(--text);font-size:12px;font-weight:600}
+  .seg button .e{display:block;font-size:22px;margin-bottom:2px}
+  .seg button.on{border-color:var(--primary);background:var(--primary-soft);color:var(--primary)}
+
+  .opt{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;cursor:pointer;background:var(--card)}
+  .opt.on{border-color:var(--primary);background:var(--primary-soft)}
+  .radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex-shrink:0;margin-top:1px;display:grid;place-items:center}
+  .opt.on .radio{border-color:var(--primary)}
+  .opt.on .radio:after{content:"";width:10px;height:10px;border-radius:50%;background:var(--primary)}
+  .opt .t{font-weight:700;font-size:15px} .opt .d{font-size:13px;color:var(--muted);margin-top:2px}
+
+  .upload{display:flex;align-items:center;gap:12px;border:1.5px dashed var(--line);border-radius:14px;padding:14px;cursor:pointer;margin-top:12px}
+  .upload .ic{width:40px;height:40px;border-radius:12px;background:var(--primary-soft);display:grid;place-items:center;font-size:20px}
+  .upload input{display:none} .upload .sub{font-weight:400}
+  .autotag{font-size:11px;font-weight:700;color:var(--primary);background:var(--primary-soft);padding:2px 7px;border-radius:6px;margin-left:6px}
+  .invoice-img{width:100%;border-radius:14px;margin-top:12px}
+  .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#0f172a;color:#fff;
+         padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;transition:.25s;z-index:20;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<button class="fab" id="fab"></button>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ================= Helpers =================
+const $ = id => document.getElementById(id);
+const val = id => ($(id) ? $(id).value.trim() : '');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseD = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const today = () => iso(new Date());
+const addMonths = (s, n) => { const d = parseD(s); d.setMonth(d.getMonth() + Number(n)); return iso(d); };
+const daysBetween = (a, b = today()) => Math.round((parseD(a) - parseD(b)) / 86400000);
+const fmtDate = s => s ? parseD(s).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : '-';
+const fmtNum = n => Number(n).toLocaleString('en-IN');
+const fmtKm = n => fmtNum(n) + ' km';
+const rs = n => '₹' + fmtNum(n || 0);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const numOrNull = s => (s === '' || s == null || isNaN(s)) ? null : Number(s);
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
+
+const TYPES = {Car:'🚗', Bike:'🏍️', Scooty:'🛵', Other:'🚙'};
+const icon = t => TYPES[t] || '🚙';
+
+// ================= Cloud config =================
+// Paste your Supabase details here (Project Settings > API Keys / Data API)
+const SUPABASE_URL = 'https://quozolfhtyivmuwdwoqu.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_a5TZAR9cls8OYZSEqy5A5g_CTg5ScDa';
+
+const configured = !SUPABASE_URL.startsWith('PASTE') && !SUPABASE_KEY.startsWith('PASTE');
+const EMPTY = () => ({vehicles:[], services:[], docs:[]});
+let sb = null, user = null, db = EMPTY();
+let sync = {state:'idle', at:null};
+
+function normalize(d){
+  const out = {vehicles:d.vehicles||[], services:d.services||[], docs:d.docs||[]};
+  out.vehicles.forEach(v => { if(!v.rule) v.rule = 'kmMonths'; if(v.regNo) v.regNo = String(v.regNo).toUpperCase(); });
+  return out;
+}
+const cacheKey = () => 'mygarage_cache:' + (user ? user.id : '');
+function cacheSave(){ try{ localStorage.setItem(cacheKey(), JSON.stringify({db, at:sync.at})); }catch(e){} }
+function cacheLoad(){
+  try{ const r = JSON.parse(localStorage.getItem(cacheKey()) || 'null'); if(r){ db = normalize(r.db); sync.at = r.at; } }catch(e){}
+}
+
+async function loadAll(){
+  const res = await Promise.all(['vehicles','services','docs'].map(t => sb.from(t).select('id,data')));
+  res.forEach(r => { if(r.error) throw r.error; });
+  db = normalize({vehicles:res[0].data.map(r => r.data), services:res[1].data.map(r => r.data), docs:res[2].data.map(r => r.data)});
+  sync = {state:'ok', at:new Date().toISOString()};
+  cacheSave();
+}
+let syncing = null;
+async function syncNow(manual){
+  if(!user) return;
+  if(syncing) return syncing;
+  sync.state = 'syncing'; paintSync();
+  syncing = (async () => {
+    try{ await loadAll(); if(manual) toast('Synced'); }
+    catch(e){ sync.state = 'offline'; if(manual) toast('Could not sync. Check internet.'); }
+    finally{ syncing = null; refresh(true); }
+  })();
+  return syncing;
+}
+// Cloud writes. Each record is stored as JSON in a "data" column.
+async function put(table, rows){
+  rows = [].concat(rows).filter(Boolean);
+  if(!rows.length) return;
+  const now = new Date().toISOString();
+  const {error} = await sb.from(table).upsert(rows.map(r => ({id:r.id, data:r, updated_at:now})));
+  if(error) throw error;
+}
+async function del(table, ids){
+  ids = [].concat(ids).filter(Boolean);
+  if(!ids.length) return;
+  const {error} = await sb.from(table).delete().in('id', ids);
+  if(error) throw error;
+}
+function afterWrite(){ sync = {state:'ok', at:new Date().toISOString()}; cacheSave(); }
+const netError = e => (e && e.message && !/fetch|network|load failed/i.test(e.message)) ? e.message : 'Could not save. Check your internet connection and try again.';
+
+// ================= Invoice files (Supabase Storage) =================
+const BUCKET = 'invoices';
+const filePath = id => `${user.id}/${id}`;
+async function putFile(id, blob, type){
+  const {error} = await sb.storage.from(BUCKET).upload(filePath(id), blob, {contentType:type, upsert:true});
+  if(error) throw error;
+}
+async function delFiles(ids){
+  ids = ids.filter(Boolean); if(!ids.length) return;
+  try{ await sb.storage.from(BUCKET).remove(ids.map(filePath)); }catch(e){}
+}
+async function fileUrl(id, download){
+  const {data, error} = await sb.storage.from(BUCKET).createSignedUrl(filePath(id), 3600, download ? {download} : undefined);
+  if(error) throw error;
+  return data.signedUrl;
+}
+const readAsDataURL = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+// Photos are resized to save space. PDFs are uploaded as-is.
+async function prepareInvoice(file){
+  if(file.type.startsWith('image/')){
+    try{
+      const url = await readAsDataURL(file);
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8));
+      if(blob) return {blob, type:'image/jpeg', name:file.name.replace(/\.[^.]+$/, '') + '.jpg'};
+    }catch(e){}
+  }
+  if(file.size > 10 * 1024 * 1024) throw new Error('File is too large. Max size is 10 MB.');
+  return {blob:file, type:file.type || 'application/octet-stream', name:file.name};
+}
+function dataURLtoBlob(dataURL){
+  const [head, b64] = dataURL.split(',');
+  const mime = head.match(/:(.*?);/)[1];
+  const bin = atob(b64); const arr = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], {type:mime});
+}
+
+// ---------- Old on-device data (from the earlier HTML version) ----------
+const OLD_KEY = 'carlog_v1';
+function oldLocalData(){
+  try{ const d = JSON.parse(localStorage.getItem(OLD_KEY) || 'null'); return d && d.vehicles && d.vehicles.length ? d : null; }catch(e){ return null; }
+}
+function oldFiles(){
+  return new Promise(res => {
+    try{
+      const r = indexedDB.open('carlog_files', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('files');
+      r.onerror = () => res({});
+      r.onsuccess = () => {
+        const out = {};
+        try{
+          const tx = r.result.transaction('files', 'readonly');
+          tx.objectStore('files').openCursor().onsuccess = e => { const c = e.target.result; if(c){ out[c.key] = c.value; c.continue(); } };
+          tx.oncomplete = () => res(out); tx.onerror = () => res(out);
+        }catch(e){ res(out); }
+      };
+    }catch(e){ res({}); }
+  });
+}
+// Uploads a set of records (+ optional invoice files as data URLs) to the cloud
+async function uploadDataSet(d, files, onStep){
+  const data = normalize(d);
+  const withInv = data.services.filter(s => s.invoiceId && files[s.invoiceId]);
+  let n = 0;
+  for(const s of withInv){
+    const f = files[s.invoiceId];
+    await putFile(s.invoiceId, dataURLtoBlob(f.data), f.type);
+    onStep && onStep(`Uploading invoices ${++n}/${withInv.length}`);
+  }
+  data.services.forEach(s => { if(s.invoiceId && !files[s.invoiceId] && !db.services.some(x => x.invoiceId === s.invoiceId)){ s.invoiceId = ''; s.invoiceName = ''; } });
+  onStep && onStep('Saving records...');
+  await put('vehicles', data.vehicles);
+  await put('services', data.services);
+  await put('docs', data.docs);
+}
+
+// ================= Schedule logic =================
+const RULES = {
+  km:       {t:'Fixed km', d:'Service after a set distance, e.g. every 5,000 km'},
+  kmMonths: {t:'Km or months', d:'Whichever comes first, e.g. 10,000 km or 12 months'},
+  manual:   {t:'No fixed rule', d:'I will enter the next service date or km each time'}
+};
+const servicesOf = vId => db.services.filter(s => s.vId === vId).sort((a,b) => (b.date||'').localeCompare(a.date||'') || (b.km||0) - (a.km||0));
+const lastService = vId => servicesOf(vId)[0];
+function calcNext(rule, intKm, intMonths, date, km){
+  return {
+    km:   (rule !== 'manual' && km !== '' && km != null && intKm) ? Number(km) + Number(intKm) : '',
+    date: (rule === 'kmMonths' && date && intMonths) ? addMonths(date, intMonths) : ''
+  };
+}
+function nextDue(v){
+  const last = lastService(v.id);
+  if(!last) return null;
+  let date = last.nextDate || '', km = last.nextKm ?? '';
+  if(!date && km === ''){ const c = calcNext(v.rule, v.intKm, v.intMonths, last.date, last.km); date = c.date; km = c.km; }
+  if(!date && km === '') return null;
+  return {date, km: km === '' ? null : Number(km)};
+}
+function fmtNext(n){
+  if(!n) return 'Not set';
+  const p = [];
+  if(n.date) p.push(fmtDate(n.date));
+  if(n.km != null) p.push(fmtKm(n.km));
+  return p.join(' or ');
+}
+function status(v){
+  const last = lastService(v.id);
+  if(!last) return {cls:'none', text:'No service yet', pct:0};
+  const n = nextDue(v);
+  if(!n) return {cls:'none', text:'Next not set', pct:0};
+  const days = n.date ? daysBetween(n.date) : null;
+  const kmLeft = n.km != null ? n.km - Number(v.currentKm || 0) : null;
+  // progress = how much of the gap since last service is used up (highest of km and time)
+  let pct = 0;
+  if(n.km != null && last.km != null && n.km > last.km) pct = Math.max(pct, (Number(v.currentKm||0) - last.km) / (n.km - last.km));
+  if(n.date && last.date){ const span = daysBetween(n.date, last.date); if(span > 0) pct = Math.max(pct, daysBetween(today(), last.date) / span); }
+  pct = Math.max(0, Math.min(1, pct));
+  const over = (days !== null && days < 0) || (kmLeft !== null && kmLeft < 0);
+  const soon = (days !== null && days <= 15) || (kmLeft !== null && kmLeft <= 500);
+  if(over) return {cls:'over', text:'Overdue', days, kmLeft, pct:1};
+  if(soon) return {cls:'soon', text:'Due soon', days, kmLeft, pct};
+  return {cls:'ok', text:'All good', days, kmLeft, pct};
+}
+function dueText(s){
+  const p = [];
+  if(s.days != null) p.push(s.days < 0 ? `${-s.days} days late` : s.days === 0 ? 'today' : `${s.days} days left`);
+  if(s.kmLeft != null) p.push(s.kmLeft < 0 ? `${fmtKm(-s.kmLeft)} over` : `${fmtKm(s.kmLeft)} left`);
+  return p.join(' · ');
+}
+
+// ================= Home =================
+let currentVehicle = null;
+function setFab(text, fn){ $('fab').innerHTML = `<span style="font-size:20px;line-height:1">+</span> ${text}`; $('fab').onclick = fn; }
+
+function showHome(keepScroll){
+  if(!user) return;
+  currentVehicle = null;
+  if(!keepScroll) window.scrollTo(0,0);
+  setFab('Add vehicle', () => openVehicleForm());
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+
+  const sts = db.vehicles.map(v => status(v));
+  const dueCount = sts.filter(s => s.cls === 'soon' || s.cls === 'over').length;
+  const yearStart = new Date().getFullYear() + '-01-01';
+  const spentYear = db.services.filter(s => s.date >= yearStart).reduce((t,s) => t + Number(s.cost||0), 0);
+
+  let html = `<div class="top"><div><div class="eyebrow">${greet}</div><div class="big">My Garage</div><div id="syncline"></div></div>
+    <button class="iconbtn" title="Settings" onclick="openBackup()">⚙︎</button></div>`;
+
+  if(!db.vehicles.length && sync.state === 'syncing' && !sync.at){ $('app').innerHTML = html + `<div class="card empty"><div class="spinner"></div><p>Loading your garage...</p></div>`; paintSync(); return; }
+
+  if(!db.vehicles.length){
+    html += `<div class="card empty"><div class="art">🚗 🏍️ 🛵</div><h3>Your garage is empty</h3>
+      <p>Add your car, bike or scooty to start tracking services, costs and documents.</p>
+      <button class="btn" onclick="openVehicleForm()">Add your first vehicle</button></div>`;
+    $('app').innerHTML = html; paintSync(); return;
+  }
+
+  html += `<div class="stats">
+    <div class="stat"><div class="n">${db.vehicles.length}</div><div class="l">Vehicles</div></div>
+    <div class="stat ${dueCount ? 'warn' : ''}"><div class="n">${dueCount}</div><div class="l">Service due</div></div>
+    <div class="stat"><div class="n">${spentYear >= 100000 ? '₹' + (spentYear/100000).toFixed(1) + 'L' : rs(spentYear)}</div><div class="l">Spent in ${new Date().getFullYear()}</div></div>
+  </div>`;
+
+  // Alerts
+  const alerts = [];
+  db.vehicles.forEach((v,i) => {
+    const s = sts[i];
+    if(s.cls === 'over') alerts.push(`<div class="alert bad"><span class="dot"></span><div><b>${esc(v.name)}</b> service is overdue · ${dueText(s)}</div></div>`);
+    else if(s.cls === 'soon') alerts.push(`<div class="alert warn"><span class="dot"></span><div><b>${esc(v.name)}</b> service due soon · ${dueText(s)}</div></div>`);
+  });
+  db.docs.forEach(d => {
+    const v = db.vehicles.find(x => x.id === d.vId); if(!v) return;
+    const days = daysBetween(d.expiry);
+    if(days < 0) alerts.push(`<div class="alert bad"><span class="dot"></span><div><b>${esc(v.name)}</b> ${esc(d.type)} expired on ${fmtDate(d.expiry)}</div></div>`);
+    else if(days <= 30) alerts.push(`<div class="alert warn"><span class="dot"></span><div><b>${esc(v.name)}</b> ${esc(d.type)} expires in ${days} days</div></div>`);
+  });
+  if(alerts.length) html += `<div class="section"><h2>Needs attention</h2></div>` + alerts.join('');
+
+  html += `<div class="section"><h2>Vehicles</h2></div>`;
+  db.vehicles.forEach((v,i) => {
+    const s = sts[i], last = lastService(v.id);
+    html += `<div class="card vcard" onclick="showVehicle('${v.id}')">
+      <div class="vhead">
+        <div class="avatar">${icon(v.type)}</div>
+        <div class="grow"><div class="vname">${esc(v.name)}</div>${v.regNo ? `<span class="plate">${esc(v.regNo)}</span>` : `<div class="sub">${esc(v.type)}</div>`}</div>
+        <span class="pill ${s.cls}">${s.text}</span>
+      </div>
+      <div class="progress"><span class="bar-${s.cls}" style="width:${Math.round(s.pct*100)}%"></span></div>
+      <div class="meta"><span>Next: <b>${fmtNext(nextDue(v))}</b></span><span>${s.cls === 'none' ? '' : dueText(s)}</span></div>
+      <div class="kv">
+        <div><div class="k">Odometer</div><div class="v">${fmtKm(v.currentKm || 0)}</div></div>
+        <div><div class="k">Last service</div><div class="v">${last ? (last.date ? fmtDate(last.date) : 'Date not set') : '-'}</div>${last ? `<div class="k">${rs(last.cost)}</div>` : ''}</div>
+      </div>
+      <div class="chips"><button class="chip primary" onclick="event.stopPropagation();updateKm('${v.id}')">Update km</button>
+        <button class="chip" onclick="event.stopPropagation();openServiceForm('${v.id}')">+ Add service</button></div>
+    </div>`;
+  });
+  $('app').innerHTML = html; paintSync();
+}
+
+// ================= Vehicle detail =================
+function showVehicle(id){
+  if(!user) return;
+  const v = db.vehicles.find(x => x.id === id);
+  if(!v) return showHome();
+  if(hist.vId !== id){ hist = {vId:id, filter:'All', year:'All', showAll:false, open:new Set()}; window.scrollTo(0,0); }
+  currentVehicle = id;
+  setFab('Add service', () => openServiceForm(id));
+
+  const s = status(v);
+  const services = servicesOf(id);
+  const docs = db.docs.filter(x => x.vId === id).sort((a,b) => a.expiry.localeCompare(b.expiry));
+  const total = services.reduce((t,x) => t + Number(x.cost||0), 0);
+  const ruleText = v.rule === 'km' ? `Every ${fmtKm(v.intKm)}` : v.rule === 'kmMonths' ? `${fmtKm(v.intKm)} / ${v.intMonths} mo` : 'Manual';
+
+  let html = `<button class="back" onclick="showHome()">‹ My Garage</button>
+    <div class="card" style="margin-top:8px">
+      <div class="vhead">
+        <div class="avatar" style="width:58px;height:58px;font-size:30px">${icon(v.type)}</div>
+        <div class="grow"><div class="vname" style="font-size:22px">${esc(v.name)}</div>${v.regNo ? `<span class="plate">${esc(v.regNo)}</span>` : ''}</div>
+        <span class="pill ${s.cls}">${s.text}</span>
+      </div>
+      <div class="progress"><span class="bar-${s.cls}" style="width:${Math.round(s.pct*100)}%"></span></div>
+      <div class="meta"><span>Next: <b>${fmtNext(nextDue(v))}</b></span><span>${s.cls === 'none' ? '' : dueText(s)}</span></div>
+      <div class="kv">
+        <div><div class="k">Odometer</div><div class="v">${fmtKm(v.currentKm || 0)}</div></div>
+        <div><div class="k">Service rule</div><div class="v">${ruleText}</div></div>
+        <div><div class="k">Last service</div><div class="v">${services[0] ? (services[0].date ? fmtDate(services[0].date) : 'Date not set') : '-'}</div></div>
+        <div><div class="k">Last cost</div><div class="v">${services[0] ? rs(services[0].cost) : '-'}</div></div>
+      </div>
+      <div class="chips" style="margin-top:14px">
+        <button class="chip primary" onclick="updateKm('${id}')">Update km</button>
+        <button class="chip" onclick="openVehicleForm('${id}')">Edit vehicle</button>
+        <button class="chip danger" onclick="deleteVehicle('${id}')">Delete</button>
+      </div>
+    </div>`;
+
+  html += `<div class="section"><h2>Documents</h2><button class="link" onclick="openDocForm('${id}')">+ Add</button></div><div class="card">`;
+  if(!docs.length) html += `<div class="sub">Add Insurance, PUC and RC expiry dates to get reminders.</div>`;
+  docs.forEach(d => {
+    const days = daysBetween(d.expiry);
+    const cls = days < 0 ? 'over' : days <= 30 ? 'soon' : 'ok';
+    const em = {Insurance:'🛡️', PUC:'🌿', RC:'📘', Fitness:'✅'}[d.type] || '📄';
+    html += `<div class="listitem"><div class="avatar" style="width:40px;height:40px;font-size:18px;border-radius:12px">${em}</div>
+      <div class="grow"><div style="font-weight:700">${esc(d.type)}</div><div class="sub">Expires ${fmtDate(d.expiry)}</div></div>
+      <span class="pill ${cls}">${days < 0 ? 'Expired' : days + ' days'}</span>
+      <button class="chip danger" onclick="deleteDoc('${d.id}')">✕</button></div>`;
+  });
+  html += `</div>`;
+
+  html += `<div class="section"><h2>Service history</h2>${services.length ? `<span class="sub">${services.length} total</span>` : ''}</div>`;
+  html += `<div id="histBox">${historyHTML(id)}</div>`;
+  $('app').innerHTML = html;
+}
+
+// ================= Service history =================
+let hist = {vId:null, filter:'All', year:'All', showAll:false, open:new Set()};
+const HIST_LIMIT = 5;
+function historyHTML(vId){
+  const all = servicesOf(vId);
+  if(!all.length) return `<div class="card"><div class="sub">No services yet. Tap <b>Add service</b> below to add the last one.</div></div>`;
+
+  // km driven since the previous service (by odometer)
+  const byKm = all.filter(x => x.km != null).slice().sort((a,b) => a.km - b.km);
+  const gap = {};
+  byKm.forEach((x,i) => { if(i > 0) gap[x.id] = x.km - byKm[i-1].km; });
+
+  // summary
+  const total = all.reduce((t,x) => t + Number(x.cost||0), 0);
+  const gaps = Object.values(gap).filter(g => g > 0);
+  const avgGap = gaps.length ? Math.round(gaps.reduce((a,b) => a+b, 0) / gaps.length) : null;
+  let h = `<div class="stats" style="margin-top:0">
+    <div class="stat"><div class="n">${rs(total)}</div><div class="l">Total spent</div></div>
+    <div class="stat"><div class="n">${rs(Math.round(total / all.length))}</div><div class="l">Avg per service</div></div>
+    <div class="stat"><div class="n">${avgGap ? fmtNum(avgGap) : '-'}</div><div class="l">Avg km between</div></div>
+  </div>`;
+
+  // filters
+  const types = ['All', ...new Set(all.map(x => x.type))];
+  const years = ['All', ...new Set(all.map(x => x.date ? x.date.slice(0,4) : 'No date'))];
+  if(types.length > 2) h += `<div class="filters">${types.map(t => `<button class="fchip ${hist.filter === t ? 'on' : ''}" onclick="setHist('filter','${esc(t)}')">${esc(t)}</button>`).join('')}</div>`;
+  if(years.length > 2) h += `<div class="filters">${years.map(y => `<button class="fchip ${hist.year === y ? 'on' : ''}" onclick="setHist('year','${y}')">${y === 'All' ? 'All years' : y}</button>`).join('')}</div>`;
+
+  const matched = all.filter(x => hist.filter === 'All' || x.type === hist.filter);
+  let list = all.filter(x => (hist.filter === 'All' || x.type === hist.filter) &&
+                             (hist.year === 'All' || (x.date ? x.date.slice(0,4) : 'No date') === hist.year));
+  if(!list.length) return h + `<div class="card"><div class="sub">No services match this filter.</div></div>`;
+  const filtered = hist.filter !== 'All' || hist.year !== 'All';
+  if(filtered){
+    const ft = list.reduce((t,x) => t + Number(x.cost||0), 0);
+    h += `<div class="ghint" style="margin:0 4px 10px">${list.length} service(s) · ${rs(ft)}</div>`;
+  }
+  const hidden = hist.showAll ? 0 : Math.max(0, list.length - HIST_LIMIT);
+  if(hidden) list = list.slice(0, HIST_LIMIT);
+
+  // group by year
+  const groups = {};
+  list.forEach(x => { const y = x.date ? x.date.slice(0,4) : 'No date'; (groups[y] = groups[y] || []).push(x); });
+  const latestId = all[0].id;
+  Object.keys(groups).sort((a,b) => b.localeCompare(a)).forEach(y => {
+    const yAll = matched.filter(x => (x.date ? x.date.slice(0,4) : 'No date') === y);
+    const yTotal = yAll.reduce((t,x) => t + Number(x.cost||0), 0);
+    h += `<div class="yhead"><span>${y}</span><span>${yAll.length} service(s) · ${rs(yTotal)}</span></div><div class="card"><div class="timeline">`;
+    groups[y].forEach(x => {
+      const isOpen = hist.open.has(x.id) || (x.id === latestId && !hist.open.has('_closedLatest'));
+      const nx = (x.nextDate || x.nextKm != null) ? fmtNext({date:x.nextDate, km:x.nextKm}) : '';
+      h += `<div class="tl ${x.id === latestId ? '' : 'old'}">
+        <div class="tlhead" onclick="toggleHist('${x.id}', ${x.id === latestId})">
+          <div class="top2"><span class="title">${esc(x.type)}${x.id === latestId ? '<span class="autotag">LATEST</span>' : ''}${x.invoiceId ? ' 📎' : ''}</span>
+            <span class="price">${rs(x.cost)} <span class="caret">${isOpen ? '▴' : '▾'}</span></span></div>
+          <div class="sub">${x.date ? fmtDate(x.date) : 'Date not set'}${x.km != null ? ' · ' + fmtKm(x.km) : ''}${gap[x.id] ? ` · <span style="color:var(--primary)">+${fmtKm(gap[x.id])}</span>` : ''}</div>
+        </div>
+        ${isOpen ? `<div class="tlbody">
+          ${x.garage ? `<div class="sub">🔧 ${esc(x.garage)}</div>` : ''}
+          ${x.notes ? `<div class="sub" style="margin-top:4px;color:var(--text)">${esc(x.notes)}</div>` : ''}
+          ${nx ? `<div class="sub" style="margin-top:4px">Next due: ${nx}</div>` : ''}
+          <div class="chips">
+            ${x.invoiceId ? `<button class="chip primary" onclick="viewInvoice('${x.invoiceId}')">📄 Invoice</button>` : ''}
+            <button class="chip" onclick="openServiceForm('${vId}','${x.id}')">Edit</button>
+            <button class="chip danger" onclick="deleteService('${x.id}')">Delete</button>
+          </div></div>` : ''}
+      </div>`;
+    });
+    h += `</div></div>`;
+  });
+  if(hidden) h += `<button class="btn sec block" onclick="setHist('showAll',true)">Show ${hidden} older service(s)</button>`;
+  else if(hist.showAll && list.length > HIST_LIMIT) h += `<button class="btn sec block" onclick="setHist('showAll',false)">Show less</button>`;
+  return h;
+}
+function renderHist(){ $('histBox').innerHTML = historyHTML(hist.vId); }
+function setHist(k, v){ hist[k] = v; if(k !== 'showAll') hist.showAll = false; renderHist(); }
+function toggleHist(id, isLatest){
+  if(isLatest){ hist.open.has('_closedLatest') ? hist.open.delete('_closedLatest') : hist.open.add('_closedLatest'); }
+  else { hist.open.has(id) ? hist.open.delete(id) : hist.open.add(id); }
+  renderHist();
+}
+const refresh = keep => { if(!user) return; currentVehicle ? showVehicle(currentVehicle) : showHome(keep); };
+
+// ================= Sheet =================
+function openModal(title, body){
+  $('sheet').innerHTML = `<div class="grabber"></div><div class="sheethead"><h2>${title}</h2><button class="iconbtn" onclick="closeModal()">✕</button></div>${body}`;
+  $('modal').classList.add('show'); $('sheet').scrollTop = 0; document.body.style.overflow = 'hidden';
+}
+function closeModal(){ $('modal').classList.remove('show'); document.body.style.overflow = ''; }
+
+function serviceFieldsHTML(s, dateRequired = true){
+  const types = ['General Service','Oil Change','Tyre','Battery','Brake','Repair','Washing','Other'];
+  return `
+    <div class="group">
+      <div class="grid">
+        <div><label class="${dateRequired ? 'req' : ''}">Service date</label><input id="s_date" type="date" value="${s.date || ''}"></div>
+        <div><label>Odometer (km)</label><input id="s_km" type="number" inputmode="numeric" placeholder="e.g. 24500" value="${s.km ?? ''}"></div>
+      </div>
+      <div class="grid">
+        <div><label>Service type</label><select id="s_type">${types.map(t => `<option ${t === (s.type || 'General Service') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div><label>Price paid</label><div class="prefix"><span>₹</span><input id="s_cost" type="number" inputmode="numeric" placeholder="0" value="${s.cost ?? ''}"></div></div>
+      </div>
+      <label>Garage / service center</label><input id="s_garage" value="${esc(s.garage)}">
+      <label>Work done</label><textarea id="s_notes" rows="2" placeholder="Oil, filter, brake pads...">${esc(s.notes)}</textarea>
+    </div>
+    <div class="glabel">Next service <span class="autotag" id="s_auto">AUTO</span></div>
+    <div class="group">
+      <div class="grid">
+        <div><label>Date</label><input id="s_nextDate" type="date" value="${s.nextDate || ''}"></div>
+        <div><label>At km</label><input id="s_nextKm" type="number" inputmode="numeric" placeholder="e.g. 29500" value="${s.nextKm ?? ''}"></div>
+      </div>
+    </div>
+    <div class="ghint" id="s_hint"></div>
+    <div class="glabel">Invoice</div>
+    <label class="upload"><div class="ic">📎</div><div class="grow"><div style="font-weight:700" id="s_upTitle">${s.invoiceId ? 'Replace invoice' : 'Add photo or PDF'}</div>
+      <div class="sub" id="s_upSub">${s.invoiceId ? esc(s.invoiceName || 'Invoice attached') : 'Take a photo of the bill or pick a file'}</div></div>
+      <input id="s_invoice" type="file" accept="image/*,application/pdf"></label>`;
+}
+function wireServiceFields(getRule){
+  const nd = $('s_nextDate'), nk = $('s_nextKm');
+  nd.dataset.touched = nd.value ? '1' : ''; nk.dataset.touched = nk.value ? '1' : '';
+  nd.addEventListener('input', () => { nd.dataset.touched = '1'; update(); });
+  nk.addEventListener('input', () => { nk.dataset.touched = '1'; update(); });
+  $('s_invoice').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if(f){ $('s_upTitle').textContent = 'Invoice selected ✓'; $('s_upSub').textContent = f.name; }
+  });
+  function update(){
+    const r = getRule();
+    const c = calcNext(r.rule, r.intKm, r.intMonths, val('s_date'), val('s_km'));
+    if(!nd.dataset.touched) nd.value = c.date;
+    if(!nk.dataset.touched) nk.value = c.km;
+    const auto = r.rule !== 'manual' && !(nd.dataset.touched || nk.dataset.touched);
+    $('s_auto').style.display = auto ? '' : 'none';
+    $('s_hint').textContent = r.rule === 'manual'
+      ? 'Enter the next service date or km your garage gave you.'
+      : 'Filled from your service rule. Change it if your garage gave a different date or km.';
+  }
+  ['s_date','s_km'].forEach(id => $(id).addEventListener('input', update));
+  update();
+  return update;
+}
+async function collectService(vId, existing){
+  const data = {
+    id: existing?.id || uid(),
+    vId, date: val('s_date'), km: numOrNull(val('s_km')), type: val('s_type'),
+    cost: Number(val('s_cost')) || 0, garage: val('s_garage'), notes: val('s_notes'),
+    nextDate: val('s_nextDate'), nextKm: numOrNull(val('s_nextKm')),
+    invoiceId: existing?.invoiceId || '', invoiceName: existing?.invoiceName || ''
+  };
+  let oldInvoice = null;
+  const file = $('s_invoice').files[0];
+  if(file){
+    const inv = await prepareInvoice(file);
+    const newId = uid();
+    await putFile(newId, inv.blob, inv.type);
+    oldInvoice = data.invoiceId || null;
+    data.invoiceId = newId; data.invoiceName = inv.name;
+  }
+  return {data, oldInvoice};
+}
+
+// ================= Vehicle form =================
+function openVehicleForm(id){
+  const isEdit = !!id;
+  const v = isEdit ? db.vehicles.find(x => x.id === id)
+                   : {name:'', regNo:'', type:'Car', currentKm:'', rule:'km', intKm:5000, intMonths:6};
+  openModal(isEdit ? 'Edit vehicle' : 'New vehicle', `
+    <div class="seg" id="f_typeSeg">${Object.entries(TYPES).map(([t,e]) => `<button type="button" data-v="${t}" class="${t === v.type ? 'on' : ''}"><span class="e">${e}</span>${t}</button>`).join('')}</div>
+    <input type="hidden" id="f_type" value="${esc(v.type)}">
+    <div class="ghint" style="margin-top:10px">Fields marked <span style="color:var(--bad);font-weight:700">*</span> are required.</div>
+    <div class="group">
+      <label class="req">Name</label><input id="f_name" placeholder="e.g. Swift, Activa, Pulsar" value="${esc(v.name)}">
+      <div class="grid">
+        <div><label>Registration no.</label><input id="f_reg" placeholder="DL 01 AB 1234" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase" value="${esc(v.regNo)}"></div>
+        <div><label>Odometer (km)</label><input id="f_km" type="number" inputmode="numeric" placeholder="e.g. 24500" value="${v.currentKm ?? ''}"></div>
+      </div>
+    </div>
+
+    <div class="glabel">How is the next service decided?</div>
+    <div id="f_ruleBox">${Object.entries(RULES).map(([k,r]) => `<div class="opt ${k === v.rule ? 'on' : ''}" data-v="${k}"><div class="radio"></div><div><div class="t">${r.t}</div><div class="d">${r.d}</div></div></div>`).join('')}</div>
+    <input type="hidden" id="f_rule" value="${v.rule}">
+    <div class="group" id="f_intGroup">
+      <div class="grid">
+        <div id="f_kmBox"><label class="req">Every (km)</label><input id="f_ikm" type="number" inputmode="numeric" value="${v.intKm ?? ''}"></div>
+        <div id="f_moBox"><label class="req">Every (months)</label><input id="f_imo" type="number" inputmode="numeric" value="${v.intMonths ?? ''}"></div>
+      </div>
+    </div>
+
+    ${isEdit ? '' : `<div class="glabel">Last service</div><div class="ghint">Optional. Fill whatever you know, nothing here is required.</div>${serviceFieldsHTML({}, false)}`}
+
+    <div class="btnrow"><button class="btn sec" onclick="closeModal()">Cancel</button><button class="btn" id="saveBtn" onclick="saveVehicle('${id || ''}')">Save</button></div>`);
+
+  const getRule = () => ({rule:val('f_rule'), intKm:val('f_ikm'), intMonths:val('f_imo')});
+  let upd = () => {};
+  if(!isEdit) upd = wireServiceFields(getRule);
+
+  $('f_reg').addEventListener('input', e => {
+    const el = e.target, a = el.selectionStart, b = el.selectionEnd;
+    const up = el.value.toUpperCase();
+    if(up !== el.value){ el.value = up; try{ el.setSelectionRange(a, b); }catch(_){} }
+  });
+  $('f_typeSeg').querySelectorAll('button').forEach(b => b.onclick = () => {
+    $('f_typeSeg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); $('f_type').value = b.dataset.v;
+  });
+  const applyRule = () => {
+    const r = val('f_rule');
+    $('f_intGroup').style.display = r === 'manual' ? 'none' : '';
+    $('f_moBox').style.display = r === 'kmMonths' ? '' : 'none';
+    $('f_intGroup').querySelector('.grid').style.gridTemplateColumns = r === 'kmMonths' ? '1fr 1fr' : '1fr';
+    upd();
+  };
+  $('f_ruleBox').querySelectorAll('.opt').forEach(o => o.onclick = () => {
+    $('f_ruleBox').querySelectorAll('.opt').forEach(x => x.classList.remove('on'));
+    o.classList.add('on'); $('f_rule').value = o.dataset.v; applyRule();
+  });
+  $('f_ikm').oninput = () => upd();
+  $('f_imo').oninput = () => upd();
+  applyRule();
+}
+function busy(btn, on){ if(!btn) return; btn.disabled = on; if(on){ btn.dataset.t = btn.textContent; btn.textContent = 'Saving...'; } else btn.textContent = btn.dataset.t || 'Save'; }
+
+async function saveVehicle(id){
+  const rule = val('f_rule');
+  if(!val('f_name')) return alert('Please enter a vehicle name.');
+  if(rule !== 'manual' && !(Number(val('f_ikm')) > 0)) return alert('Please enter the service interval in km.');
+  if(rule === 'kmMonths' && !(Number(val('f_imo')) > 0)) return alert('Please enter the service interval in months.');
+
+  const data = {
+    name: val('f_name'), regNo: val('f_reg').toUpperCase(), type: val('f_type'),
+    currentKm: Number(val('f_km')) || 0, rule,
+    intKm: Number(val('f_ikm')) || null, intMonths: Number(val('f_imo')) || null
+  };
+  const btn = $('saveBtn'); busy(btn, true);
+  try{
+    if(id){
+      const v = db.vehicles.find(x => x.id === id);
+      const updated = {...v, ...data};
+      await put('vehicles', updated);
+      Object.assign(v, data); afterWrite();
+      closeModal(); toast('Vehicle updated'); return showVehicle(id);
+    }
+    const v = {id:uid(), ...data};
+    const hasService = ['s_km','s_cost','s_garage','s_notes','s_nextDate','s_nextKm','s_date'].some(f => val(f)) || $('s_invoice').files.length;
+    let svc = null;
+    if(hasService){
+      svc = (await collectService(v.id)).data;
+      if(svc.km != null && svc.km > v.currentKm) v.currentKm = svc.km;
+    }
+    await put('vehicles', v);
+    if(svc) await put('services', svc);
+    db.vehicles.push(v); if(svc) db.services.push(svc); afterWrite();
+    closeModal(); toast('Vehicle added'); showHome();
+  }catch(e){ alert(netError(e)); busy(btn, false); }
+}
+async function deleteVehicle(id){
+  if(!confirm('Delete this vehicle and all its records?')) return;
+  try{
+    const svcs = db.services.filter(x => x.vId === id), docs = db.docs.filter(x => x.vId === id);
+    await del('services', svcs.map(x => x.id));
+    await del('docs', docs.map(x => x.id));
+    await del('vehicles', id);
+    await delFiles(svcs.map(x => x.invoiceId));
+    db.vehicles = db.vehicles.filter(x => x.id !== id);
+    db.services = db.services.filter(x => x.vId !== id);
+    db.docs = db.docs.filter(x => x.vId !== id);
+    afterWrite(); toast('Vehicle deleted'); showHome();
+  }catch(e){ alert(netError(e)); }
+}
+function updateKm(id){
+  const v = db.vehicles.find(x => x.id === id);
+  openModal('Update odometer', `
+    <div class="group"><label class="req">${esc(v.name)} · current reading (km)</label>
+      <input id="u_km" type="number" inputmode="numeric" value="${v.currentKm || ''}"></div>
+    <div class="ghint">Last saved: ${fmtKm(v.currentKm || 0)}</div>
+    <div class="btnrow"><button class="btn sec" onclick="closeModal()">Cancel</button><button class="btn" id="saveBtn" onclick="saveKm('${id}')">Save</button></div>`);
+  setTimeout(() => { const i = $('u_km'); i.focus(); i.select(); }, 250);
+}
+async function saveKm(id){
+  const km = val('u_km');
+  if(km === '' || isNaN(km)) return alert('Please enter a valid number.');
+  const v = db.vehicles.find(x => x.id === id);
+  const btn = $('saveBtn'); busy(btn, true);
+  try{
+    await put('vehicles', {...v, currentKm:Number(km)});
+    v.currentKm = Number(km); afterWrite();
+    closeModal(); toast('Odometer updated'); refresh(true);
+  }catch(e){ alert(netError(e)); busy(btn, false); }
+}
+
+// ================= Service form =================
+let serviceDateReq = true;
+function openServiceForm(vId, sId){
+  const v = db.vehicles.find(x => x.id === vId);
+  const s = sId ? db.services.find(x => x.id === sId) : {date:today(), km:v.currentKm || ''};
+  serviceDateReq = !sId || !!s.date;
+  openModal(sId ? 'Edit service' : 'Add service', `
+    <div class="ghint" style="margin-top:0">${icon(v.type)} ${esc(v.name)}</div>
+    ${serviceFieldsHTML(s, serviceDateReq)}
+    <div class="btnrow"><button class="btn sec" onclick="closeModal()">Cancel</button><button class="btn" id="saveBtn" onclick="saveService('${vId}','${sId || ''}')">Save</button></div>`);
+  wireServiceFields(() => ({rule:v.rule, intKm:v.intKm, intMonths:v.intMonths}));
+}
+async function saveService(vId, sId){
+  if(serviceDateReq && !val('s_date')) return alert('Please enter the service date.');
+  const btn = $('saveBtn'); busy(btn, true);
+  try{
+    const existing = sId ? db.services.find(x => x.id === sId) : null;
+    const {data, oldInvoice} = await collectService(vId, existing);
+    await put('services', data);
+    const v = db.vehicles.find(x => x.id === vId);
+    if(data.km != null && data.km > Number(v.currentKm || 0)){
+      await put('vehicles', {...v, currentKm:data.km}); v.currentKm = data.km;
+    }
+    if(oldInvoice) await delFiles([oldInvoice]);
+    if(existing) Object.assign(existing, data); else db.services.push(data);
+    afterWrite(); closeModal(); toast('Service saved'); showVehicle(vId);
+  }catch(e){ alert(netError(e)); busy(btn, false); }
+}
+async function deleteService(id){
+  if(!confirm('Delete this service record?')) return;
+  try{
+    const s = db.services.find(x => x.id === id);
+    await del('services', id);
+    if(s?.invoiceId) await delFiles([s.invoiceId]);
+    db.services = db.services.filter(x => x.id !== id);
+    afterWrite(); toast('Service deleted'); refresh(true);
+  }catch(e){ alert(netError(e)); }
+}
+async function viewInvoice(fileId){
+  const s = db.services.find(x => x.invoiceId === fileId);
+  const name = s?.invoiceName || 'invoice';
+  const isImg = /\.(jpe?g|png|heic|webp|gif)$/i.test(name);
+  openModal('Invoice', `<div class="ghint" style="margin-top:0">${esc(name)}</div><div id="invBody" class="card empty" style="margin-top:12px"><p>Loading...</p></div>`);
+  try{
+    const [url, dl] = await Promise.all([fileUrl(fileId), fileUrl(fileId, name)]);
+    $('invBody').outerHTML = `${isImg ? `<img class="invoice-img" src="${url}" alt="Invoice">` : `<div class="card empty" style="margin-top:12px"><div class="art">📄</div><p>PDF invoice</p></div>`}
+      <div class="btnrow"><a class="btn sec" href="${dl}">Download</a><a class="btn" href="${url}" target="_blank" rel="noopener">Open</a></div>`;
+  }catch(e){ $('invBody').innerHTML = '<p>Could not load the invoice. Check your internet connection.</p>'; }
+}
+
+// ================= Documents =================
+function openDocForm(vId){
+  openModal('Add document', `
+    <div class="group">
+      <label class="req">Document</label><select id="d_type"><option>Insurance</option><option>PUC</option><option>RC</option><option>Fitness</option><option>Other</option></select>
+      <label class="req">Expiry date</label><input id="d_exp" type="date">
+    </div>
+    <div class="btnrow"><button class="btn sec" onclick="closeModal()">Cancel</button><button class="btn" id="saveBtn" onclick="saveDoc('${vId}')">Save</button></div>`);
+}
+async function saveDoc(vId){
+  if(!val('d_exp')) return alert('Please enter an expiry date.');
+  const d = {id:uid(), vId, type:val('d_type'), expiry:val('d_exp')};
+  const btn = $('saveBtn'); busy(btn, true);
+  try{
+    await put('docs', d);
+    db.docs.push(d); afterWrite(); closeModal(); toast('Document added'); showVehicle(vId);
+  }catch(e){ alert(netError(e)); busy(btn, false); }
+}
+async function deleteDoc(id){
+  if(!confirm('Delete this document?')) return;
+  try{
+    await del('docs', id);
+    db.docs = db.docs.filter(x => x.id !== id); afterWrite(); refresh(true);
+  }catch(e){ alert(netError(e)); }
+}
+
+// ================= Settings / account =================
+function timeAgo(isoStr){
+  if(!isoStr) return 'never';
+  const m = Math.round((Date.now() - new Date(isoStr)) / 60000);
+  if(m < 1) return 'just now'; if(m < 60) return m + ' min ago';
+  const h = Math.round(m / 60); if(h < 24) return h + ' hr ago';
+  return new Date(isoStr).toLocaleDateString('en-IN', {day:'numeric', month:'short'});
+}
+function syncLabel(){
+  if(sync.state === 'syncing') return {cls:'syncing', t:'Syncing...'};
+  if(sync.state === 'offline') return {cls:'offline', t:'Offline · last synced ' + timeAgo(sync.at)};
+  return {cls:'ok', t:'Synced ' + timeAgo(sync.at)};
+}
+function paintSync(){
+  const el = $('syncline'); if(!el) return;
+  const l = syncLabel(); el.className = 'syncline ' + l.cls; el.innerHTML = `<span class="sdot"></span>${l.t}`;
+}
+function openBackup(){
+  const old = oldLocalData() && !localStorage.getItem('carlog_moved');
+  openModal('Settings', `
+    <div class="group" style="padding-top:14px">
+      <div class="sub">Signed in as</div><div style="font-weight:700;margin-top:2px;word-break:break-all">${esc(user.email)}</div>
+      <div class="sub" style="margin-top:10px">Your data is saved in the cloud and syncs on every device where you sign in with this account.</div>
+    </div>
+    <div class="btnrow"><button class="btn sec" onclick="syncNow(true)">⟳ Sync now</button><button class="btn sec" onclick="signOut()">Sign out</button></div>
+    ${old ? `<div class="glabel">Data on this device</div>
+      <div class="group" style="padding-top:14px"><div class="sub">Found vehicles saved by the older offline version of this app on this device. Move them to your account.</div>
+      <button class="btn block" style="margin-top:12px" id="moveBtn" onclick="moveLocalData(this)">Move to my account</button></div>` : ''}
+    <div class="glabel">Backup</div>
+    <div class="group" style="padding-top:14px"><div class="sub">Export downloads your records as a file. Invoices stay safe in the cloud. Import adds records from a backup file to your account.</div></div>
+    <div class="btnrow"><button class="btn sec" onclick="$('imp').click()">Import</button><button class="btn sec" onclick="exportData()">Export</button></div>
+    <input type="file" id="imp" accept=".json,application/json" style="display:none" onchange="importData(this)">`);
+}
+async function moveLocalData(btn){
+  const d = oldLocalData(); if(!d) return;
+  btn.disabled = true; btn.textContent = 'Reading data...';
+  try{
+    const files = await oldFiles();
+    await uploadDataSet(d, files, t => btn.textContent = t);
+    localStorage.setItem('carlog_moved', '1');
+    closeModal(); await syncNow(); toast('Data moved to your account');
+  }catch(e){ alert(netError(e)); btn.disabled = false; btn.textContent = 'Move to my account'; }
+}
+function exportData(){
+  const blob = new Blob([JSON.stringify(db, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `my-garage-backup-${today()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Backup exported');
+}
+function importData(input){
+  const file = input.files[0]; if(!file) return;
+  const r = new FileReader();
+  r.onload = async () => {
+    let d;
+    try{ d = JSON.parse(r.result); if(!d.vehicles || !d.services) throw 0; }
+    catch(e){ return alert('This is not a valid backup file.'); }
+    if(!confirm(`Add ${d.vehicles.length} vehicle(s) and ${d.services.length} service(s) from this backup to your account?`)) return;
+    try{
+      toast('Importing...');
+      await uploadDataSet(d, d.files || {});
+      closeModal(); await syncNow(); toast('Backup imported');
+    }catch(e){ alert(netError(e)); }
+  };
+  r.readAsText(file); input.value = '';
+}
+
+// ================= Sign in =================
+let authMode = 'signin';
+function showAuth(msg){
+  user = null; db = EMPTY();
+  $('fab').style.display = 'none';
+  const up = authMode === 'signup';
+  $('app').innerHTML = `
+    <div class="authwrap">
+      <img src="icons/icon-192.png" class="applogo" alt="">
+      <div class="big" style="text-align:center">My Garage</div>
+      <div class="sub" style="text-align:center;margin:6px 0 22px">Service records for all your vehicles, synced on every device.</div>
+      ${msg ? `<div class="alert ${msg.bad ? 'bad' : 'warn'}"><span class="dot"></span><div>${msg.t}</div></div>` : ''}
+      <div class="group" style="margin-top:0">
+        <label class="req">Email</label><input id="a_email" type="email" autocomplete="email" autocapitalize="off" placeholder="you@example.com">
+        <label class="req">Password</label><input id="a_pass" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="${up ? 'At least 6 characters' : ''}">
+      </div>
+      <button class="btn block" style="margin-top:16px" id="authBtn" onclick="doAuth()">${up ? 'Create account' : 'Sign in'}</button>
+      <button class="link" style="display:block;margin:16px auto 0" onclick="authMode='${up ? 'signin' : 'signup'}';showAuth()">${up ? 'Already have an account? Sign in' : 'New here? Create an account'}</button>
+    </div>`;
+  $('a_pass').addEventListener('keydown', e => { if(e.key === 'Enter') doAuth(); });
+}
+async function doAuth(){
+  const email = val('a_email'), password = $('a_pass').value;
+  if(!email || !password) return alert('Please enter your email and password.');
+  const btn = $('authBtn'); btn.disabled = true; btn.textContent = 'Please wait...';
+  try{
+    if(authMode === 'signup'){
+      const {data, error} = await sb.auth.signUp({email, password});
+      if(error) throw error;
+      if(!data.session){ authMode = 'signin'; return showAuth({t:'Account created. Check your email and tap the confirmation link, then sign in here.'}); }
+    }else{
+      const {error} = await sb.auth.signInWithPassword({email, password});
+      if(error) throw error;
+    }
+  }catch(e){
+    showAuth({bad:true, t:esc(/fetch|network|load failed/i.test(e.message || '') ? 'No internet connection.' : (e.message || 'Something went wrong.'))});
+    $('a_email').value = email;
+  }
+}
+async function signOut(){
+  if(!confirm('Sign out from this device?')) return;
+  closeModal();
+  try{ localStorage.removeItem(cacheKey()); }catch(e){}
+  await sb.auth.signOut();
+}
+async function startSession(u){
+  const same = user && user.id === u.id;
+  user = u;
+  if(same) return;
+  $('fab').style.display = '';
+  db = EMPTY(); sync = {state:'syncing', at:null};
+  cacheLoad();
+  showHome();
+  await syncNow();
+}
+
+// ================= Boot =================
+function showMessage(title, text){
+  $('fab').style.display = 'none';
+  $('app').innerHTML = `<div class="authwrap"><img src="icons/icon-192.png" class="applogo" alt=""><div class="card empty"><h3>${title}</h3><p>${text}</p></div></div>`;
+}
+async function boot(){
+  if(!configured) return showMessage('Setup needed', 'Open index.html and paste your Supabase Project URL and Publishable key at the top of the script.');
+  if(typeof supabase === 'undefined') return showMessage('No internet', 'Connect to the internet and open the app again.');
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true, autoRefreshToken:true}});
+  sb.auth.onAuthStateChange((event, session) => {
+    if(session?.user) setTimeout(() => startSession(session.user), 0);
+    else if(event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') setTimeout(() => showAuth(), 0);
+  });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden && user) syncNow(); });
+  window.addEventListener('online', () => { if(user) syncNow(); });
+}
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+boot();
+</script>
+</body>
+</html>
