@@ -12,3 +12,10 @@ jobs:
           curl -sS -o /dev/null -w "HTTP %{http_code}\n" \
             "${{ secrets.SUPABASE_URL }}/rest/v1/vehicles?select=id&limit=1" \
             -H "apikey: ${{ secrets.SUPABASE_KEY }}"
+  keepalive:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gautamkrishnar/keepalive-workflow@v2
